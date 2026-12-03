@@ -1,0 +1,167 @@
+﻿@model MiniMesPortal.Controllers.TraceabilityViewModel
+@{
+    ViewData["Title"] = "Lot Genealogy & Routing";
+    var statusMessage = ViewBag.StatusMessage as string;
+    var isSuccess = ViewBag.IsSuccess as bool? ?? false;
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+        <div>
+            <h1 class="h3 mb-1">Lot Genealogy &amp; Station Routing</h1>
+            <div class="text-muted small">Enforced flow: <code>SMT-01 &rarr; RFL-01 &rarr; AOI-01 &rarr; TST-01</code></div>
+        </div>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-outline-secondary">Back to OEE Dashboard</a>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(statusMessage))
+    {
+        <div class="alert @(isSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show" role="alert">
+            @statusMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold">1. Start New Lot (at SMT-01)</div>
+                <div class="card-body">
+                    <form asp-action="StartLot" method="post" class="row g-2">
+                        @Html.AntiForgeryToken()
+                        <div class="col-sm-6">
+                            <label class="form-label small">Serial Number</label>
+                            <input type="text" name="serialNumber" class="form-control" placeholder="e.g. LOT-2026-001" required />
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small">Work Order</label>
+                            <select name="woId" class="form-select">
+                                @foreach (var wo in Model.WorkOrders)
+                                {
+                                    <option value="@wo.WoId">@wo.WoNumber (@wo.PartNumber)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12 mt-3">
+                            <button type="submit" class="btn btn-primary btn-sm">Start Lot</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold">2. Advance Lot / Log Station QC</div>
+                <div class="card-body">
+                    <form asp-action="AdvanceLot" method="post" class="row g-2">
+                        @Html.AntiForgeryToken()
+                        <div class="col-sm-6">
+                            <label class="form-label small">Serial Number</label>
+                            <input type="text" name="serialNumber" class="form-control" value="@Model.FilterSerial" placeholder="LOT-2026-001" required />
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small">Target Station</label>
+                            <select name="targetStationId" class="form-select">
+                                @foreach (var st in Model.Stations)
+                                {
+                                    <option value="@st.StationId">@st.StationCode - @st.StationName</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small">QC Result</label>
+                            <select name="passedQc" class="form-select">
+                                <option value="true">Pass QC (Advance)</option>
+                                <option value="false">Fail QC (Hold / Scrap)</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small">Defect Code (if Fail)</label>
+                            <select name="defectCodeValue" class="form-select">
+                                <option value="">-- None --</option>
+                                @foreach (var d in Model.DefectCodes)
+                                {
+                                    <option value="@d.DefectCodeValue">@d.DefectCodeValue - @d.Description</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12 mt-3">
+                            <button type="submit" class="btn btn-success btn-sm">Submit Station Scan</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Active &amp; Recent Lots</span>
+            <form method="get" class="d-flex gap-2">
+                <input type="text" name="serial" value="@Model.FilterSerial" class="form-control form-control-sm" placeholder="Filter serial..." />
+                <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
+            </form>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-striped mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Serial</th>
+                        <th>Work Order</th>
+                        <th>Current Station</th>
+                        <th>Status</th>
+                        <th>Active</th>
+                        <th>Updated (Local)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var lot in Model.Lots)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@lot.SerialNumber</td>
+                            <td>@(lot.WorkOrder?.WoNumber ?? "-")</td>
+                            <td>@(lot.CurrentStation?.StationCode ?? "-")</td>
+                            <td><span class="badge bg-secondary">@lot.Status</span></td>
+                            <td>@(lot.IsActive ? "Yes" : "No")</td>
+                            <td>@lot.EntryTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold">Lot Genealogy Event History (Latest 25)</div>
+        <div class="table-responsive">
+            <table class="table table-sm table-striped mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Time (Local)</th>
+                        <th>Serial</th>
+                        <th>Station</th>
+                        <th>Event</th>
+                        <th class="text-end">Good</th>
+                        <th class="text-end">Scrap</th>
+                        <th>Downtime / Defect</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var ev in Model.LotEvents)
+                    {
+                        <tr>
+                            <td>@ev.EventTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td class="fw-semibold">@(ev.LotState?.SerialNumber ?? "-")</td>
+                            <td>@(ev.Station?.StationCode ?? "-")</td>
+                            <td>@ev.EventType</td>
+                            <td class="text-end text-success">@ev.GoodCount</td>
+                            <td class="text-end text-danger">@ev.ScrapCount</td>
+                            <td>@(ev.DefectCode != null ? $"{ev.DefectCode.DefectCodeValue} ({ev.DefectCode.Description})" : (ev.DowntimeReasonCode ?? "-"))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,88 @@
+﻿@model MiniMesPortal.Models.DashboardViewModel
+@{
+    ViewData["Title"] = "Mini-MES Shop Floor & OEE";
+    var initialJson = ViewBag.InitialSnapshotJson as string ?? "{}";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom">
+        <div>
+            <h1 class="h3 mb-1">Shop Floor OEE &amp; Event Monitor</h1>
+            <div class="text-muted small">
+                Hot folder: <code>@Model.InboundFolder</code> &bull;
+                <span id="live-status" class="badge bg-secondary">Connecting Live Stream...</span>
+            </div>
+        </div>
+        <button type="button" id="manual-refresh-btn" class="btn btn-sm btn-outline-primary">
+            Sync Now
+        </button>
+    </div>
+
+    <div id="andon-banner" class="alert alert-danger border-2 shadow-sm d-none mb-4" role="alert">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong class="text-uppercase">Andon Downtime &amp; Quality Alert (Last 15m)</strong>
+            <span id="andon-count" class="badge bg-danger">0 Active</span>
+        </div>
+        <ul id="andon-list" class="mb-0 small"></ul>
+    </div>
+
+    <div id="station-cards-row" class="row g-3 mb-4"></div>
+
+    <div class="card shadow-sm border mb-4">
+        <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+            <span>Rolling Station OEE Trend (%)</span>
+            <span class="text-muted small">Last 20 telemetry ticks</span>
+        </div>
+        <div class="card-body py-2">
+            <div style="height: 170px; position: relative;">
+                <canvas id="oee-trend-chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="fw-semibold me-1">Recent Production Events</span>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Station filter" id="station-filter-group">
+                    <button type="button" class="btn btn-dark active" data-station="ALL">All</button>
+                    <button type="button" class="btn btn-outline-secondary" data-station="SMT-01">SMT-01</button>
+                    <button type="button" class="btn btn-outline-secondary" data-station="RFL-01">RFL-01</button>
+                    <button type="button" class="btn btn-outline-secondary" data-station="AOI-01">AOI-01</button>
+                    <button type="button" class="btn btn-outline-secondary" data-station="TST-01">TST-01</button>
+                </div>
+                <button type="button" id="errors-only-btn" class="btn btn-sm btn-outline-danger" aria-pressed="false">
+                    Errors Only
+                </button>
+            </div>
+            <span id="last-sync-time" class="text-muted small" style="font-variant-numeric: tabular-nums;"></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-striped table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Time (Local)</th>
+                        <th>Station</th>
+                        <th>Lot</th>
+                        <th>Type</th>
+                        <th class="text-end">Good</th>
+                        <th class="text-end">Scrap</th>
+                        <th>Defect</th>
+                        <th>Downtime Code</th>
+                    </tr>
+                </thead>
+                <tbody id="events-tbody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        window.__initialSnapshot = @Html.Raw(initialJson);
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <script src="~/js/telemetry-dashboard.js" asp-append-version="true"></script>
+}
